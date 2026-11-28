@@ -1,0 +1,285 @@
+% ==========================================================================
+%  BSP S3 Final Report -- Evaluating Inference Frameworks for CV Models
+%  Template: ACM Primary Article Template (acmart), sigconf format
+%  Requirements: 5-6 pages, English, subtitle below is mandatory.
+%  Reports with fewer than 5 pages are rejected.
+% ==========================================================================
+\documentclass[sigconf, authorversion=true, nonacm=true]{acmart}
+
+% --- Extra packages -------------------------------------------------------
+\usepackage{booktabs}   % nice tables (\toprule, \midrule, \bottomrule)
+\usepackage{xcolor}
+
+% --- Placeholder macro: shows red text so you see what is still missing ---
+% Delete the \TODO{...} notes as you fill each part in.
+\newcommand{\TODO}[1]{\textcolor{red}{[TODO: #1]}}
+
+% --- Framework names: change them here once and they update everywhere ---
+\newcommand{\FwA}{PyTorch~2}            % torch.compile / TorchInductor
+\newcommand{\FwB}{Modular MAX Engine}   % Modular MAX
+\newcommand{\FwC}{Apache TVM}           % Relax / Unity
+
+\begin{document}
+
+% ==========================================================================
+%  TITLE + AUTHORS
+% ==========================================================================
+\title{Evaluating Inference Frameworks for Computer Vision Models}
+\subtitle{Bachelor Semester Project S3 (Academic Year 2026/27), University of Luxembourg}
+
+\author{Yannick Godefroy Prim}
+\affiliation{%
+  \institution{University of Luxembourg}
+  \city{Esch-sur-Alzette}
+  \country{Luxembourg}}
+% \email{your.email@uni.lu}   % TODO: uncomment and add your email
+
+\author{Furkan Boran \"Unal}
+\affiliation{%
+  \institution{University of Luxembourg}
+  \city{Esch-sur-Alzette}
+  \country{Luxembourg}}
+% \email{your.email@uni.lu}   % TODO: uncomment and add your email
+
+% Supervisor: keep or remove, depending on what your supervisor prefers.
+\author{Dr. Oscar Jesus Castro Lopez}
+\authornote{Supervisor}
+\affiliation{%
+  \institution{University of Luxembourg}
+  \city{Esch-sur-Alzette}
+  \country{Luxembourg}}
+
+% ==========================================================================
+%  ABSTRACT (must come before \maketitle in acmart)
+%  ~150-200 words: context, what you did, main findings, takeaway.
+%  Write this LAST.
+% ==========================================================================
+\begin{abstract}
+\TODO{Write last. 4--6 sentences: (1) why inference framework choice
+matters, (2) which frameworks/models/hardware were compared, (3) which
+metrics, (4) the main findings, (5) the main recommendation.}
+\end{abstract}
+
+\keywords{inference frameworks, computer vision, benchmarking, deep
+learning deployment, GPU, HPC}
+
+\maketitle
+
+% ==========================================================================
+%  1. INTRODUCTION   (~0.75 page)
+% ==========================================================================
+\section{Introduction}
+\label{sec:intro}
+
+% Context: CV models are deployed everywhere; speed, memory, energy and
+% loading time matter.
+\TODO{Context: computer vision models in real applications and why
+deployment performance matters.}
+
+% Problem: different frameworks optimise the same model differently;
+% the best choice depends on hardware, model architecture and scenario.
+\TODO{Problem: no single best framework; trade-offs depend on the
+deployment scenario.}
+
+% Goal / research questions.
+\TODO{Goal of the project. Optionally state 2--3 research questions, e.g.
+RQ1: How do the frameworks compare in latency and throughput?
+RQ2: How do they compare in memory, energy and loading time?
+RQ3: Which framework suits which deployment scenario?}
+
+% Contributions + outline.
+\TODO{Short list of contributions and one sentence per remaining section.}
+
+% ==========================================================================
+%  2. BACKGROUND   (~0.75 page)
+%  Explain the concepts a reader needs to follow the rest.
+% ==========================================================================
+\section{Background}
+\label{sec:background}
+
+\subsection{Inference of Computer Vision Models}
+\TODO{Training vs.\ inference; the CV tasks/models used (e.g.\
+classification, detection).}
+
+\subsection{Inference Frameworks and Optimisation Techniques}
+\TODO{What an inference framework does; common optimisations: graph
+compilation, operator fusion, reduced precision (FP16/INT8), hardware-%
+specific kernels.}
+
+\subsection{Performance Metrics}
+\TODO{Define precisely: latency, throughput, memory usage, energy
+consumption, loading (start-up) time.}
+
+% ==========================================================================
+%  3. RELATED WORK   (~0.5 page)
+% ==========================================================================
+\section{Related Work}
+\label{sec:related}
+\TODO{Existing benchmarks/comparisons of inference frameworks (e.g.\
+MLPerf Inference, papers comparing TensorRT/TVM/OpenVINO). What do they
+cover, and what gap does this project address?}
+
+% ==========================================================================
+%  4. FRAMEWORK SELECTION   (~0.5 page)
+% ==========================================================================
+\section{Framework Selection}
+\label{sec:selection}
+
+\subsection{Current Trends}
+\TODO{Short survey of the current landscape (PyTorch~2, Modular MAX,
+Apache TVM, TensorRT, OpenVINO, \dots).}
+
+\subsection{Selection Criteria}
+\TODO{Criteria from the abstract: adoption/popularity, compatibility with
+the models and hardware, suitability for academic work, active
+maintenance, preference for open source.}
+
+\subsection{Selected Frameworks}
+\TODO{Justify the choice of \FwA, \FwB{} and \FwC; mention why the others
+were excluded. Table~\ref{tab:frameworks} can summarise this.}
+
+\begin{table}[t]
+  \caption{Candidate frameworks against the selection criteria.}
+  \label{tab:frameworks}
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Framework & Open source & GPU & CPU & Maintained \\
+    \midrule
+    \FwA & ? & ? & ? & ? \\
+    \FwB & ? & ? & ? & ? \\
+    \FwC & ? & ? & ? & ? \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% ==========================================================================
+%  5. METHODOLOGY / EXPERIMENTAL SETUP   (~1 page)
+%  Goal: someone else could repeat your experiments from this section.
+% ==========================================================================
+\section{Methodology}
+\label{sec:method}
+
+\subsection{Hardware and Software Environment}
+\TODO{ULHPC cluster used (e.g.\ Iris GPU node: GPU model, CPU model, RAM),
+OS, CUDA/driver versions, exact framework versions, Python version.}
+
+\subsection{Models and Dataset}
+\TODO{Which CV models (and why: different architectures/sizes), where the
+pre-trained weights come from, which input images/dataset, input
+resolution.}
+
+\subsection{Benchmark Procedure}
+\TODO{How models are converted/compiled for each framework; warm-up runs;
+number of repetitions; batch sizes; precision (FP32/FP16/INT8); 1 GPU
+first, 4 GPUs optionally; how fairness (``comparable conditions'') is
+ensured.}
+
+\subsection{Measurement of Metrics}
+\TODO{How each metric is measured: timers for latency/throughput, tools
+for memory (e.g.\ GPU memory reported by the driver), energy (e.g.\ GPU
+power readings), definition of loading time.}
+
+% ==========================================================================
+%  6. RESULTS   (~1.25 pages)
+%  Report WHAT you measured here; save the WHY for the Discussion.
+% ==========================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Latency and Throughput}
+\TODO{Table/figure + short description of the numbers.}
+
+\begin{table}[t]
+  \caption{Latency (ms, batch size 1) and throughput (images/s) per
+  model and framework. \TODO{fill in}}
+  \label{tab:latency}
+  \small
+  \begin{tabular}{llrr}
+    \toprule
+    Model & Framework & Latency & Throughput \\
+    \midrule
+    Model 1 & \FwA & -- & -- \\
+            & \FwB & -- & -- \\
+            & \FwC & -- & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Memory Usage}
+\TODO{Table/figure + description.}
+
+\subsection{Energy Consumption}
+\TODO{Table/figure + description.}
+
+\subsection{Loading Time}
+\TODO{Table/figure + description.}
+
+% Example figure (uncomment when you have a plot; put the file next to
+% main.tex or in a figures/ folder):
+% \begin{figure}[t]
+%   \centering
+%   \includegraphics[width=\linewidth]{figures/latency.pdf}
+%   \caption{Latency per framework and model.}
+%   \label{fig:latency}
+% \end{figure}
+
+% ==========================================================================
+%  7. DISCUSSION   (~0.75 page)
+% ==========================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Strengths, Limitations and Trade-offs}
+\TODO{Interpret the results: why is a framework fast/slow, where are the
+trade-offs (e.g.\ fast inference vs.\ long loading time)?}
+
+\subsection{Recommendations per Deployment Scenario}
+\TODO{E.g.\ low-latency, high-throughput, resource-constrained,
+fast-start-up scenarios: which framework fits each and why.
+Table~\ref{tab:scenarios} can summarise this.}
+
+\begin{table}[t]
+  \caption{Recommended framework per deployment scenario. \TODO{fill in}}
+  \label{tab:scenarios}
+  \small
+  \begin{tabular}{ll}
+    \toprule
+    Scenario & Recommended framework \\
+    \midrule
+    Low latency          & -- \\
+    High throughput      & -- \\
+    Low memory / energy  & -- \\
+    Fast start-up        & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Threats to Validity}
+\TODO{Limitations: only one GPU type, limited set of models, shared HPC
+nodes, measurement noise, framework versions, \dots}
+
+% ==========================================================================
+%  8. CONCLUSION AND FUTURE WORK   (~0.25 page)
+% ==========================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+\TODO{Answer the research questions in a few sentences; future work
+(more hardware, more models, multi-GPU, \dots).}
+
+% ==========================================================================
+%  ACKNOWLEDGMENTS
+% ==========================================================================
+\begin{acks}
+\TODO{Thank the supervisor. ULHPC asks users to acknowledge the use of
+its facilities in publications -- check the exact wording in the ULHPC
+documentation.}
+\end{acks}
+
+% ==========================================================================
+%  REFERENCES (entries live in references.bib)
+% ==========================================================================
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+
+\end{document}
