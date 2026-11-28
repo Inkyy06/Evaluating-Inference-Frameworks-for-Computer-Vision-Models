@@ -161,19 +161,51 @@ were excluded. Table~\ref{tab:frameworks} can summarise this.}
 \label{sec:method}
 
 \subsection{Hardware and Software Environment}
-\TODO{ULHPC cluster used (e.g.\ Iris GPU node: GPU model, CPU model, RAM),
-OS, CUDA/driver versions, exact framework versions, Python version.}
+All reported measurements are obtained on the HPC facilities of the
+University of Luxembourg (ULHPC). \TODO{Cluster and node type used (e.g.\
+Iris GPU node: GPU model, CPU model, RAM), OS, CUDA/driver versions.}
+
+The inference scripts were first developed and functionally tested on a
+local machine (AMD Ryzen~7 9800X3D, Ubuntu~26.04.1 under WSL on
+Windows~11, Python~3.14.4) before being moved to the cluster; no
+measurements from this machine are reported.
+For \FwC{} we use version 0.27.0 (\texttt{apache-tvm} package), together
+with PyTorch~2.15.0 and torchvision~0.29.2 for loading and exporting the
+model. \TODO{Versions used on ULHPC; versions of \FwA{} and the third
+framework.}
 
 \subsection{Models and Dataset}
-\TODO{Which CV models (and why: different architectures/sizes), where the
-pre-trained weights come from, which input images/dataset, input
-resolution.}
+We use ResNet50~\cite{he2016resnet} with the pretrained
+\texttt{IMAGENET1K\_V2} weights provided by torchvision. All frameworks
+run the same model with identical weights in FP32 precision. The input is
+a single tensor of shape $[1, 3, 224, 224]$ (batch size, RGB channels,
+height, width), generated randomly with a fixed seed (31), so that every
+framework receives exactly the same input. \TODO{Additional models, if
+any; larger batch sizes.}
 
 \subsection{Benchmark Procedure}
-\TODO{How models are converted/compiled for each framework; warm-up runs;
-number of repetitions; batch sizes; precision (FP32/FP16/INT8); 1 GPU
-first, 4 GPUs optionally; how fairness (``comparable conditions'') is
-ensured.}
+\paragraph{Model conversion for \FwC}
+\FwC{} cannot execute a PyTorch model directly. The model is therefore
+first exported from PyTorch with \texttt{torch.export}, which records all
+operations of the model as a static graph. This graph is translated into
+TVM's intermediate representation (Relax) with TVM's PyTorch frontend
+(\texttt{from\_exported\_program}) and compiled with \texttt{tvm.compile};
+during compilation TVM applies its optimisations and generates machine
+code for the chosen target (\texttt{llvm} for CPU). The compiled model
+is executed with TVM's Relax virtual machine. \TODO{GPU target
+(\texttt{cuda}) on ULHPC.}
+
+\TODO{Conversion/compilation for \FwA{} and the third framework; warm-up
+runs; number of repetitions; batch sizes; 1 GPU first, 4 GPUs optionally;
+how fairness (``comparable conditions'') is ensured.}
+
+\paragraph{Correctness check}
+To ensure that all frameworks compute the same function, the output of
+each framework is compared with the output of the unmodified PyTorch
+model on the same input. For \FwC{} on CPU, the maximum absolute
+difference across all 1000 output scores is $2.86 \times 10^{-6}$, i.e.\
+the outputs agree up to floating-point rounding. \TODO{Results for the
+other frameworks.}
 
 \subsection{Measurement of Metrics}
 \TODO{How each metric is measured: timers for latency/throughput, tools
