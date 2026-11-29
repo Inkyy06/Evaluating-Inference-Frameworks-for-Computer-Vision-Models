@@ -16,7 +16,6 @@ pip install "apache-tvm==0.27.0.post1"
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install "apache-tvm-ffi==0.1.14.post1" psutil cloudpickle xgboost
 sudo apt install -y build-essential
-install "apache-tvm-ffi==0.1.14.post1" psutil cloudpickle xgboost
 ```
 
 ## Model

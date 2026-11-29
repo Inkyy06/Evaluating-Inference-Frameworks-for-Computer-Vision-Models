@@ -185,8 +185,8 @@ height, width), generated randomly with a fixed seed (31).
 
 \subsection{Benchmark Procedure}
 \paragraph{Model conversion and tuning for \FwC}
-\FwC{} cannot execute PyTorch models directly. It first needs to be 
-exported from PyTorch and then translated using TVM's PyTorch 
+\FwC{} cannot execute PyTorch models directly so the model first needs 
+to be exported from PyTorch and then translated using TVM's PyTorch 
 frontend (\texttt{from\_exported\_program}).
 
 Untuned, TVM uses slow default implementations. We therefore tune the 
@@ -212,12 +212,9 @@ model.
 for memory (e.g.\ GPU memory reported by the driver), energy (e.g.\ GPU
 power readings), definition of loading time.}
 
-For \FwC, the time spent on auto-tuning is reported separately from the
-loading time. Tuning is a one-time cost per model and hardware target:
-its results are stored and can be reused, whereas compilation and model
-loading occur every time the model is deployed. Reporting both
-separately makes this trade-off between preparation time and inference
-speed visible.
+For \FwC, tuning time is reported separately from loading time, since
+tuning is a one-time cost per model and hardware whose results can be
+reused, while loading happens at every deployment.
 
 % ==========================================================================
 %  6. RESULTS
