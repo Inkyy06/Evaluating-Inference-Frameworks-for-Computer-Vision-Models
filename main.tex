@@ -171,7 +171,12 @@ Windows~11, Python~3.14.4) before being moved to the cluster; no
 measurements from this machine are reported.
 For \FwC{} we use version 0.27.0 (\texttt{apache-tvm} package), together
 with PyTorch~2.15.0 and torchvision~0.29.2 for loading and exporting the
-model. \TODO{Versions used on ULHPC; versions of \FwA{} and the third
+model. TVM's runtime dependency \texttt{apache-tvm-ffi} is pinned to
+version 0.1.14.post1: with the newer version installed automatically by
+the package manager, TVM's tuner crashed, while the pinned version
+matches the release date of TVM~0.27.0. The tuner additionally requires
+the packages \texttt{psutil}, \texttt{cloudpickle} and \texttt{xgboost}.
+\TODO{Versions used on ULHPC; versions of \FwA{} and the third
 framework.}
 
 \subsection{Models and Dataset}
@@ -184,15 +189,31 @@ framework receives exactly the same input. \TODO{Additional models, if
 any; larger batch sizes.}
 
 \subsection{Benchmark Procedure}
-\paragraph{Model conversion for \FwC}
+\paragraph{Model conversion and tuning for \FwC}
 \FwC{} cannot execute a PyTorch model directly. The model is therefore
 first exported from PyTorch with \texttt{torch.export}, which records all
 operations of the model as a static graph. This graph is translated into
 TVM's intermediate representation (Relax) with TVM's PyTorch frontend
-(\texttt{from\_exported\_program}) and compiled with \texttt{tvm.compile};
-during compilation TVM applies its optimisations and generates machine
-code for the chosen target (\texttt{llvm} for CPU). The compiled model
-is executed with TVM's Relax virtual machine. \TODO{GPU target
+(\texttt{from\_exported\_program}).
+
+Without further optimisation, TVM implements every operator with simple
+default loop nests, which are correct but slow. We therefore tune the
+model with TVM's built-in auto-tuner MetaSchedule, using the
+\texttt{static\_shape\_tuning} pipeline. TVM splits ResNet50 into 29
+tuning tasks (groups of fused operators, e.g.\ a convolution followed by
+batch normalisation and ReLU). For each task, candidate implementations
+that differ in loop order, tiling, vectorisation and parallelisation are
+generated, compiled and measured on the target hardware, and the fastest
+one is kept. A learned cost model (XGBoost) predicts which candidates are
+promising, so that only a fraction of all possible variants has to be
+measured. We use a budget of 16 measured candidates per task (480 in
+total). \TODO{Final tuning budget used on ULHPC, if different.}
+
+The target passed to the tuner and the compiler describes the hardware
+precisely: for CPU, the LLVM backend with the CPU model detected on the
+machine and the number of available cores. Finally, the tuned model is
+compiled with \texttt{tvm.compile} into machine code for this target and
+executed with TVM's Relax virtual machine. \TODO{GPU target
 (\texttt{cuda}) on ULHPC.}
 
 \TODO{Conversion/compilation for \FwA{} and the third framework; warm-up
@@ -204,13 +225,20 @@ To ensure that all frameworks compute the same function, the output of
 each framework is compared with the output of the unmodified PyTorch
 model on the same input. For \FwC{} on CPU, the maximum absolute
 difference across all 1000 output scores is $2.86 \times 10^{-6}$, i.e.\
-the outputs agree up to floating-point rounding. \TODO{Results for the
-other frameworks.}
+the outputs agree up to floating-point rounding. \TODO{Update this
+value for the tuned model; results for the other frameworks.}
 
 \subsection{Measurement of Metrics}
 \TODO{How each metric is measured: timers for latency/throughput, tools
 for memory (e.g.\ GPU memory reported by the driver), energy (e.g.\ GPU
 power readings), definition of loading time.}
+
+For \FwC, the time spent on auto-tuning is reported separately from the
+loading time. Tuning is a one-time cost per model and hardware target:
+its results are stored and can be reused, whereas compilation and model
+loading occur every time the model is deployed. Reporting both
+separately makes this trade-off between preparation time and inference
+speed visible.
 
 % ==========================================================================
 %  6. RESULTS   (~1.25 pages)
