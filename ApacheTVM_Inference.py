@@ -4,12 +4,7 @@ import tvm
 from tvm import relax
 from tvm.relax.frontend.torch import from_exported_program
 from torchvision.models import resnet50, ResNet50_Weights
-
-
-def synchronize(device):
-    # Wait for pending CUDA work; do nothing on CPU and other devices.
-    if device.type == "cuda":
-        torch.cuda.synchronize(device)
+from tvm.target import codegen
 
 
 # Choose a device
@@ -39,20 +34,60 @@ x = torch.randn(batch_size, 3, 224, 224,
 exported_program = torch.export.export(model, (x,))
 print("Export done")   
 
+# Target: this exact CPU
+target = tvm.target.Target({"kind": "llvm", "mcpu": codegen.llvm_get_system_cpu(), "num-cores": 8})
+
 # Convert to Apache TVM
 tvm_module = from_exported_program(exported_program)
 print("Conversion done")
 
+# Tune
+tvm_module = relax.get_pipeline("static_shape_tuning", target=target,
+                                total_trials=480, max_trials_per_task=16,
+                                work_dir="tuning_logs")(tvm_module)
+print("Tuning done")
+
 # Compile for CPU
-compiled = tvm.compile(tvm_module, target="llvm")
+compiled = tvm.compile(tvm_module, target=target)
 print("Compilation done")
 
 # Run
-vm = relax.VirtualMachine(compiled, tvm.cpu())
+dev = tvm.cpu()
+vm = relax.VirtualMachine(compiled, dev)
 tvm_input = tvm.runtime.tensor(x.numpy())
-output = vm["main"](tvm_input)
+
+# Warmup runs
+for i in range(warmup_runs):
+
+    output = vm["main"](tvm_input)
+
+#synchronize the processes for cuda
+dev.sync()
+
+# Store the starting time
+start_time = time.perf_counter()
+
+# Measurement runs
+for i in range(measurement_runs):
+
+    output = vm["main"](tvm_input)
+
+#synchronize the processes for cuda
+dev.sync()
+
+# Calculate total measurement time
+total_time_seconds = time.perf_counter() - start_time
+
+# Print output
 print("Output Size: ", output[0].numpy().shape)
 
+# Average time for one batch in miliseconds
+average_batch_time_ms = (total_time_seconds / measurement_runs) * 1000
+
+# Number of images processed per second
+throughput = (measurement_runs * batch_size) / total_time_seconds
+print(f"TVM Average Inference Time: {average_batch_time_ms:.2f} ms")
+print(f"Throughput: {throughput:.2f} image/s")
 
 # Compare with pytorch
 with torch.no_grad():

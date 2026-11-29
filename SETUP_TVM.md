@@ -14,6 +14,9 @@ python3 -m venv ~/bsp-tvm/.venv
 source ~/bsp-tvm/.venv/bin/activate
 pip install "apache-tvm==0.27.0.post1"
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install "apache-tvm-ffi==0.1.14.post1" psutil cloudpickle xgboost
+sudo apt install -y build-essential
+install "apache-tvm-ffi==0.1.14.post1" psutil cloudpickle xgboost
 ```
 
 ## Model
@@ -38,3 +41,6 @@ max absolute difference = 2.86e-06 → outputs match.
 ```bash
 python ApacheTVM_Inference.py
 ```
+
+git config --global user.email "yannickprim2004@gmail.com"
+git config --global user.name "Shizuhaa"
