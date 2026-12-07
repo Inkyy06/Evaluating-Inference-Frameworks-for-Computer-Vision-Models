@@ -148,10 +148,10 @@ were excluded. Table~\ref{tab:frameworks} can summarise this.}
 
 \subsection{Hardware and Software Environment}
 All reported measurements are obtained on the HPC facilities of the
-University of Luxembourg (ULHPC). \TODO{Cluster and node type used (e.g.\
-Iris GPU node: GPU model, CPU model, RAM), OS, CUDA/driver versions.}
-The inference scripts were first developed and tested on a local machine
-before being run on the HPC.
+University of Luxembourg (ULHPC), on a GPU node of the Iris cluster with
+an NVIDIA Tesla V100-SXM2 GPU (16\,GB), NVIDIA driver 580.178.04, CUDA
+12.6 and a Red Hat Enterprise Linux~8 operating system (glibc 2.28).
+\TODO{CPU model and RAM of the node.}
 
 \begin{table}[t]
   \caption{Software versions.}
@@ -198,9 +198,17 @@ The tuned model is then compiled for the target hardware (CPU/GPU) and
 executed with TVM's Relax virtual machine. 
 \TODO{GPU target (\texttt{cuda}) on ULHPC.}
 
-\TODO{Conversion/compilation for \FwA{} and the third framework; warm-up
-runs; number of repetitions; batch sizes; 1 GPU first, 4 GPUs optionally;
-how fairness (``comparable conditions'') is ensured.}
+\paragraph{Compilation for \FwA}
+The model is compiled with \texttt{torch.compile}.
+
+\paragraph{Measurement runs}
+All frameworks follow the same procedure. Each model is first run 10
+times as warm-up; the first of these runs is also used to measure the
+load-to-first-result time. This is followed by 50 timed runs. Before the
+timer is read, the script waits until the hardware has finished all
+pending work. Energy is measured afterwards in 50 separate runs. All
+frameworks use the same input, batch size and number of runs.
+\TODO{Batch sizes; 1 GPU first, 4 GPUs optionally; third framework.}
 
 \paragraph{Correctness check}
 To make sure that all frameworks compute the same thing, the output of
@@ -208,13 +216,29 @@ each framework is compared with the output of the unmodified PyTorch
 model.
 
 \subsection{Measurement of Metrics}
-\TODO{How each metric is measured: timers for latency/throughput, tools
-for memory (e.g.\ GPU memory reported by the driver), energy (e.g.\ GPU
-power readings), definition of loading time.}
+\paragraph{Inference speed}
+Latency is the average time per batch over the 50 timed runs.
+Throughput is the number of images processed per second over the same
+runs.
 
-For \FwC, tuning time is reported separately from loading time, since
-tuning is a one-time cost per model and hardware whose results can be
-reused, while loading happens at every deployment.
+\paragraph{Memory usage}
+On CPU, we report the peak memory (RAM) of the benchmark process, read
+from Linux after the speed test and before the energy test (includes 
+the memory used while preparing the model). On GPU, the peak memory of 
+\FwA{} is read from PyTorch's own counter.
+\TODO{GPU memory for \FwC; measure inference only or including setup?}
+
+\paragraph{Energy consumption}
+On CPU, energy is read from the processor's built-in energy counter
+(RAPL). On GPU, from the NVIDIA driver's energy counter. The counter is
+read before and after 50 separate runs, and we report the energy per
+image. \TODO{Check RAPL access on ULHPC.}
+
+\paragraph{Loading time}
+We report the model load time (loading the weights) and the 
+load-to-first-result time, i.e.\ the time from starting to load the
+model until its first output. For \FwC, tuning time is reported separately,
+since it is a one-time cost whose results can be reused.
 
 % ==========================================================================
 %  6. RESULTS
