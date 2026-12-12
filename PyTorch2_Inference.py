@@ -6,6 +6,28 @@ import torch
 import torchvision
 from torchvision.models import resnet50, ResNet50_Weights
 
+
+def read_vmhwm_mib():
+    # Read the process peak RSS (VmHWM) in MiB on Linux; return None otherwise.
+    if platform.system() != "Linux":
+        return None
+    try:
+        for line in Path("/proc/self/status").read_text().splitlines():
+            if line.startswith("VmHWM:"):
+                return int(line.split()[1]) / 1024
+    except (OSError, ValueError, IndexError):
+        pass
+    return None
+
+
+# Baseline memory peak right after the imports
+baseline_peak_mib = read_vmhwm_mib()
+
+# Set the thread count explicitly so it matches TVM (8 threads)
+num_threads = 8
+torch.set_num_threads(num_threads)
+
+
 # Choose a device
 device = torch.device("cpu")
 
@@ -20,31 +42,19 @@ rapl_zone = Path("/sys/class/powercap/intel-rapl:0")
 # Set this to the physical GPU UUID for NVIDIA CUDA energy measurements.
 gpu_uuid = None
 
+
 def synchronize(device):
     # Wait for pending CUDA work; do nothing on CPU and other devices.
     if device.type == "cuda":
         torch.cuda.synchronize(device)
 
+
 def measure_memory_peak(device):
+    # Peak RAM usage of the process
+    host_peak_mib = read_vmhwm_mib()
 
-    host_peak_mib = None
+    # Peak VRAM usage if a GPU is used
     gpu_peak_mib = None
-    
-    #Checks if the device is linux
-    if platform.system() == "Linux":
-
-        #tries to get the peak memory usage(ram) data from the line "VmHWM: ..."
-        try:
-            for line in Path("/proc/self/status").read_text().splitlines():
-                if line.startswith("VmHWM:"):
-                    host_peak_mib = int (line.split()[1]) / 1024
-                    break
-                
-        #if it fails returns none
-        except (OSError, ValueError, IndexError):
-            pass
-
-    #reads the peak vram usage if a gpu is used
     if device.type == "cuda":
         gpu_peak_mib = torch.cuda.max_memory_allocated(device) / (1024 ** 2)
 
@@ -132,6 +142,7 @@ def measure_energy(device, run, runs, images_per_run, rapl_zone, gpu_uuid):
         "j_per_image": total_j / (runs * images_per_run),
     }, None
 
+
 if min(batch_size, warmup_runs, measurement_runs, energy_runs) < 1:
     raise ValueError("Batch size and run counts must be at least 1.")
 
@@ -144,22 +155,22 @@ torch.manual_seed(31)
 
 # Input for model
 x = torch.randn(batch_size, 3, 224, 224,
-                device = device,
-                dtype = torch.float32)
+                device=device,
+                dtype=torch.float32)
 
 synchronize(device)
 load_start = time.perf_counter()
 
 # Load resnet50 onto the selected device using float32 with pretrained(IMAGENET1K_V2) weights
 model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2
-                 ).to(device = device, dtype = torch.float32)
+                 ).to(device=device, dtype=torch.float32)
 
 # Switch the model to evaluation mode
 model.eval()
 
 synchronize(device)
 
-# Calculate the model's load time in miliseconds
+# Calculate the model's load time in milliseconds
 model_load_ms = (time.perf_counter() - load_start) * 1000
 
 # Compile the model
@@ -171,13 +182,11 @@ with torch.inference_mode():
     output = compiled_model(x)
     synchronize(device)
     first_result_ms = (time.perf_counter() - load_start) * 1000
-    
+
     # Warmup Runs
     for _ in range(warmup_runs - 1):
-
         output = compiled_model(x)
 
-    
     synchronize(device)
 
     # Store the starting time
@@ -185,10 +194,8 @@ with torch.inference_mode():
 
     # Measurement runs
     for _ in range(measurement_runs):
-
         output = compiled_model(x)
 
-    
     synchronize(device)
 
     # Calculate total measurement time
@@ -207,7 +214,7 @@ with torch.inference_mode():
         gpu_uuid=gpu_uuid,
     )
 
-# Average time for one batch in miliseconds
+# Average time for one batch in milliseconds
 average_batch_time_ms = (total_time_seconds / measurement_runs) * 1000
 
 # Number of images processed per second
@@ -216,17 +223,27 @@ throughput = (measurement_runs * batch_size) / total_time_seconds
 print(f"PyTorch: {torch.__version__} | torchvision: {torchvision.__version__}")
 print(f"Backend: inductor | Device: {device} | Dtype: {x.dtype}")
 print(f"Batch size: {batch_size} | Output shape: {tuple(output.shape)}")
-print(f"PyTorch intra-op threads: {torch.get_num_threads()}")
+print(f"PyTorch intra-op threads: {torch.get_num_threads()} (requested: {num_threads})")
 
 print("\n1. Inference speed")
 print(f"Average inference time: {average_batch_time_ms:.2f} ms/batch")
 print(f"Throughput: {throughput:.2f} images/s")
 
 print("\n2. Memory usage")
+if baseline_peak_mib is None:
+    print("Baseline peak RSS after imports: N/A")
+else:
+    print(f"Baseline peak RSS after imports: {baseline_peak_mib:.2f} MiB")
+
 if host_peak_mib is None:
     print("Peak process RSS: N/A")
 else:
     print(f"Peak process RSS before energy test: {host_peak_mib:.2f} MiB")
+
+if host_peak_mib is not None and baseline_peak_mib is not None:
+    print(f"Memory added = peak - baseline: {host_peak_mib - baseline_peak_mib:.2f} MiB")
+else:
+    print("Memory added: N/A")
 
 if gpu_peak_mib is None:
     print("Peak PyTorch GPU tensor memory: N/A (CUDA not used)")
