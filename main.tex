@@ -206,7 +206,10 @@ candidates per tuning task (480 total). \TODO{Final tuning budget used
 on ULHPC, if different.}
 
 The tuned model is then compiled for the target hardware (CPU/GPU) and 
-executed with TVM's Relax virtual machine. 
+saved to a file in a separate build step. All measurements are done in 
+a separate script that loads this file and executes the model with 
+TVM's Relax virtual machine.
+
 \TODO{GPU target (\texttt{cuda}) on ULHPC.}
 
 \paragraph{Compilation for \FwA}
@@ -219,6 +222,9 @@ load-to-first-result time. This is followed by 50 timed runs. Before the
 timer is read, the script waits until the hardware has finished all
 pending work. Energy is measured afterwards in 50 separate runs. All
 frameworks use the same input, batch size and number of runs.
+
+On CPU, all frameworks use the same fixed number of threads (8), 
+since default thread settings differ between frameworks.
 \TODO{Batch sizes; 1 GPU first, 4 GPUs optionally; third framework.}
 
 \paragraph{Correctness check}
@@ -233,23 +239,29 @@ Throughput is the number of images processed per second over the same
 runs.
 
 \paragraph{Memory usage}
-On CPU, we report the peak memory (RAM) of the benchmark process, read
-from Linux after the speed test and before the energy test (includes 
-the memory used while preparing the model). On GPU, the peak memory of 
-\FwA{} is read from PyTorch's own counter.
-\TODO{GPU memory for \FwC; measure inference only or including setup?}
+On CPU, we report the peak memory (RAM) of the inference process, read 
+after the speed test and before the energy test. 
+Since the framework itself already uses memory once imported, we also 
+report the memory added by the model and inference.
+
+\TODO{GPU memory for \FwC.}
 
 \paragraph{Energy consumption}
 On CPU, energy is read from the processor's built-in energy counter
 (RAPL). On GPU, from the NVIDIA driver's energy counter. The counter is
 read before and after 50 separate runs, and we report the energy per
-image. \TODO{Check RAPL access on ULHPC.}
+image. 
+
+\TODO{Iris nodes have 2 CPU packages: read intel-rapl:0 and :1?}
 
 \paragraph{Loading time}
 We report the model load time (loading the weights) and the 
 load-to-first-result time, i.e.\ the time from starting to load the
-model until its first output. For \FwC, tuning time is reported separately,
-since it is a one-time cost whose results can be reused.
+model until its first output.
+
+For \FwC, the model load time is the time it takes to load the saved, compiled model.
+The build time (export, conversion and compilation) and the tuning time are reported 
+separately, since both are one-time costs whose results can be reused.
 
 % ==========================================================================
 %  6. RESULTS
