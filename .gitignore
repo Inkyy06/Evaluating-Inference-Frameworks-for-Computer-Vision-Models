@@ -3,4 +3,5 @@
 tuning_logs/
 *.so
 *.npy
-*:Zone.Identifier
+*:Zone.Identifier 
+*.onnx

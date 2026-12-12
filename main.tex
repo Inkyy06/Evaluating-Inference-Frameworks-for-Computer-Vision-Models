@@ -167,6 +167,8 @@ an NVIDIA Tesla V100-SXM2 GPU (16\,GB), NVIDIA driver 580.178.04, CUDA
     apache-tvm      & 0.27.0.post1 \\
     apache-tvm-ffi  & 0.1.14.post1 \\
     onnxruntime     & 1.26.0 \\
+    onnx            & 1.23.2 \\
+    onnxscript      & 0.7.2 \\
     psutil          & 7.2.2 \\
     cloudpickle     & 3.1.3 \\
     xgboost         & 3.4.1 \\
@@ -212,6 +214,12 @@ TVM's Relax virtual machine.
 
 \TODO{GPU target (\texttt{cuda}) on ULHPC.}
 
+\paragraph{Model export for \FwB}
+In a separate build step, the model is exported from PyTorch to an
+ONNX file with \texttt{torch.onnx.export}. The measurement script loads
+this file into an inference session, during which \FwB{} applies all
+of its graph optimisations and runs it.
+
 \paragraph{Compilation for \FwA}
 The model is compiled with \texttt{torch.compile}.
 
@@ -225,7 +233,7 @@ frameworks use the same input, batch size and number of runs.
 
 On CPU, all frameworks use the same fixed number of threads (8), 
 since default thread settings differ between frameworks.
-\TODO{Batch sizes; 1 GPU first, 4 GPUs optionally; third framework.}
+\TODO{Batch sizes; 1 GPU first, 4 GPUs optionally.}
 
 \paragraph{Correctness check}
 To make sure that all frameworks compute the same thing, the output of
@@ -262,6 +270,8 @@ model until its first output.
 For \FwC, the model load time is the time it takes to load the saved, compiled model.
 The build time (export, conversion and compilation) and the tuning time are reported 
 separately, since both are one-time costs whose results can be reused.
+For \FwB, the model load time is the time it takes to create the inference session. 
+The export to ONNX is reported as build time.
 
 % ==========================================================================
 %  6. RESULTS
