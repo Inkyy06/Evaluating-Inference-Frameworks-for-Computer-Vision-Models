@@ -126,30 +126,49 @@ cover, and what gap does this project address?}
 \section{Framework Selection}
 \label{sec:selection}
 
-\subsection{Current Trends}
-\TODO{Short survey of the current landscape (PyTorch~2, Modular MAX,
-Apache TVM, TensorRT, OpenVINO, \dots).}
+Inference frameworks increasingly compile models into hardware-specific
+code (e.g.\ PyTorch~2, TVM), while hardware vendors offer their own runtimes
+(TensorRT, OpenVINO). At the same time, newer versions focus on language 
+models and drop support for older GPUs.
 
 \subsection{Selection Criteria}
-\TODO{Criteria from the abstract: adoption/popularity, compatibility with
-the models and hardware, suitability for academic work, active
-maintenance, preference for open source.}
+We selected frameworks according to the following criteria:
+\begin{itemize}
+  \item \textbf{Adoption:} how widely the framework is used.
+  \item \textbf{Compatibility:} support for ResNet50 and for the available
+        hardware (Intel CPUs and NVIDIA V100 GPUs on ULHPC).
+  \item \textbf{Academic suitability:} whether it can be used and studied
+        freely in an academic project.
+  \item \textbf{Maintenance:} whether it is actively developed.
+  \item \textbf{Open source:} preferred, but not required.
+\end{itemize}
 
 \subsection{Selected Frameworks}
-\TODO{Justify the choice of \FwA, \FwB{} and \FwC; mention why the others
-were excluded. Table~\ref{tab:frameworks} can summarise this.}
+We selected \FwA{} which is the native framework of the model and a
+widely used baseline, \FwB{}, a widely used open-source runtime and
+\FwC{}, an open-source compiler with auto-tuning. Modular MAX was
+excluded because recent versions can no longer load PyTorch models,
+it does not support the V100, and it requires a newer Linux version
+than available on ULHPC. TensorRT only runs on NVIDIA GPUs and supports
+the V100 only up to version 10.4, and OpenVINO cannot use NVIDIA GPUs.
+Table~\ref{tab:frameworks} summarises this.
 
 \begin{table}[t]
-  \caption{Candidate frameworks against the selection criteria.}
+  \caption{Candidate frameworks against the selection criteria.
+  $^1$~Up to version 1.26. $^2$~Requires glibc~2.34; ULHPC has 2.28.
+  $^3$~Up to version 10.4.}
   \label{tab:frameworks}
   \small
   \begin{tabular}{lcccc}
     \toprule
-    Framework & Open source & GPU & CPU & Maintained \\
+    Framework & Open source & CPU & V100 GPU & Selected \\
     \midrule
-    \FwA & ? & ? & ? & ? \\
-    \FwB & ? & ? & ? & ? \\
-    \FwC & ? & ? & ? & ? \\
+    \FwA         & yes    & yes & yes      & yes \\
+    \FwB         & yes    & yes & yes$^1$  & yes \\
+    \FwC         & yes    & yes & yes      & yes \\
+    Modular MAX  & partly & no$^2$ & no    & no \\
+    TensorRT     & partly & no  & yes$^3$  & no \\
+    OpenVINO     & yes    & yes & no       & no \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -203,7 +222,7 @@ same number of threads, so we decided to go with the older, compatible version.
 
 \TODO{Versions used on ULHPC.}
 
-\subsection{Models and Dataset}
+\subsection{Model and Input}
 We use ResNet50~\cite{he2016resnet} with the pretrained
 \texttt{IMAGENET1K\_V2} weights provided by torchvision. All frameworks
 run the same model with identical weights in FP32 precision. The input is
