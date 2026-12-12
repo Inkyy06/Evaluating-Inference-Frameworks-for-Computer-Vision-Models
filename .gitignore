@@ -5,3 +5,5 @@ tuning_logs/
 *.npy
 *:Zone.Identifier 
 *.onnx
+artifacts/
+results/slurm-*.out

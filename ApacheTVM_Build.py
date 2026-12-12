@@ -1,86 +1,91 @@
-import torch
+import csv
+import datetime
 import time
-import tvm
-import numpy as np
 from pathlib import Path
+
+import numpy as np
+import torch
+import tvm
+from torchvision.models import resnet50, ResNet50_Weights
 from tvm import relax
 from tvm.relax.frontend.torch import from_exported_program
-from torchvision.models import resnet50, ResNet50_Weights
 from tvm.target import codegen
 
+import bench_utils as bu
 
-# Choose a device
-device = torch.device("cpu")
-print("Device: ", device)
+args = bu.parse_args("Apache TVM build: export, convert, tune, compile and save the model")
+bu.ARTIFACTS.mkdir(exist_ok=True)
 
-batch_size = 1
+# Separate files and tuning results for every device and batch size,
+# since tuning results only fit the exact hardware and input shape
+tag = f"{args.device}_bs{args.batch_size}"
+model_file = bu.ARTIFACTS / f"tvm_{tag}.so"
+tuning_dir = Path("tuning_logs") / tag
 
-# Set seed for fixed input
+# Target hardware
+if args.device == "cuda":
+    target = tvm.target.Target("nvidia/nvidia-v100", host="llvm")
+else:
+    target = tvm.target.Target({"kind": "llvm", "mcpu": codegen.llvm_get_system_cpu(),
+                                "num-cores": args.threads})
+print("Target:", target)
+
+# Fixed input (same seed as the other frameworks); the model is exported on CPU
 torch.manual_seed(31)
-
-# Input for model
-x = torch.randn(batch_size, 3, 224, 224,
-                device = device,
-                dtype = torch.float32)
+x = torch.randn(args.batch_size, 3, 224, 224, dtype=torch.float32)
 
 build_start = time.perf_counter()
 
-# Load resnet50 onto the selected device using float32 with pretrained(IMAGENET1K_V2) weights
-model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2
-                 ).to(device = device, dtype = torch.float32)
-
-# Switch the model to evaluation mode
+model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2).to(dtype=torch.float32)
 model.eval()
 
-# Export the program
+# Export from PyTorch and convert to TVM
 exported_program = torch.export.export(model, (x,))
-print("Export done")
-
-# Target: this exact CPU
-target = tvm.target.Target({"kind": "llvm", "mcpu": codegen.llvm_get_system_cpu(), "num-cores": 8})
-
-# Convert to Apache TVM
 tvm_module = from_exported_program(exported_program)
-print("Conversion done")
+print("Export and conversion done")
 
+# Tune only if there are no saved tuning results for this device and batch size
 tune_start = time.perf_counter()
-
-# Check if saved results exist
-tuning_trials = 0
-if not Path("tuning_logs/database_tuning_record.json").exists():
-    tuning_trials = 480
-    print("No saved tuning results, tuning...")
+if (tuning_dir / "database_tuning_record.json").exists():
+    tuning_trials = 0
+    print("Using saved tuning results from", tuning_dir)
 else:
-    print("Using saved tuning results")
+    tuning_trials = 30 * args.trials_per_task  # enough for all tuning tasks of ResNet50
+    print(f"Tuning with {args.trials_per_task} candidates per task...")
 
-# Tune
 tvm_module = relax.get_pipeline("static_shape_tuning", target=target,
-                                total_trials=tuning_trials, max_trials_per_task=16,
-                                work_dir="tuning_logs")(tvm_module)
+                                total_trials=tuning_trials,
+                                max_trials_per_task=args.trials_per_task,
+                                work_dir=str(tuning_dir))(tvm_module)
+tuning_ms = (time.perf_counter() - tune_start) * 1000
 
-model_tune_ms = (time.perf_counter() - tune_start) * 1000
-print("Tuning done")
-
-# Compile for CPU
+# Compile for the target and save the compiled model
 compiled = tvm.compile(tvm_module, target=target)
-print("Compilation done")
-
-# Save the compiled model as a file
-compiled.export_library("resnet50_tvm.so")
-
-# Total build time (load, export, convert, tune, compile, save)
+compiled.export_library(str(model_file))
 build_ms = (time.perf_counter() - build_start) * 1000
 
-# Save the input and PyTorch's output, so the inference script can check correctness
-np.save("input.npy", x.numpy())
+# Save the input and the plain PyTorch output for the correctness check
+np.save(bu.input_file(args.batch_size), x.numpy())
 with torch.no_grad():
-    np.save("reference_output.npy", model(x).numpy())
+    np.save(bu.reference_file(args.batch_size), model(x).numpy())
 
-print(f"\nTVM: {tvm.__version__} | PyTorch: {torch.__version__}")
-print(f"Batch size: {batch_size} | Tuning trials this run: {tuning_trials}")
+print(f"\nTVM {tvm.__version__} | PyTorch {torch.__version__} | {tag}")
 if tuning_trials > 0:
-    print(f"Tuning time: {model_tune_ms:.2f} ms")
+    print(f"Tuning time: {tuning_ms:.0f} ms")
 else:
-    print(f"Tuning time: N/A (saved results applied in {model_tune_ms:.2f} ms)")
-print(f"Total build time: {build_ms:.2f} ms")
-print("Saved resnet50_tvm.so, input.npy and reference_output.npy")
+    print(f"Tuning time: N/A (saved results applied in {tuning_ms:.0f} ms)")
+print(f"Total build time: {build_ms:.0f} ms")
+print(f"Saved {model_file}")
+
+# Log the build/tuning time to a separate CSV
+log = Path("results/build_times.csv")
+log.parent.mkdir(exist_ok=True)
+new_file = not log.exists()
+with log.open("a", newline="") as f:
+    writer = csv.writer(f)
+    if new_file:
+        writer.writerow(["framework", "device", "batch_size", "tuning_trials",
+                         "trials_per_task", "tuning_ms", "build_ms", "timestamp"])
+    writer.writerow(["tvm", args.device, args.batch_size, tuning_trials,
+                     args.trials_per_task, round(tuning_ms), round(build_ms),
+                     datetime.datetime.now().isoformat(timespec="seconds")])

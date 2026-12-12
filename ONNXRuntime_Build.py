@@ -1,50 +1,50 @@
-import torch
+import csv
+import datetime
 import time
+from pathlib import Path
+
 import numpy as np
+import torch
 from torchvision.models import resnet50, ResNet50_Weights
 
+import bench_utils as bu
 
-# Choose a device
-device = torch.device("cpu")
-print("Device: ", device)
+args = bu.parse_args("ONNX Runtime build: export the model to an ONNX file")
+bu.ARTIFACTS.mkdir(exist_ok=True)
 
-batch_size = 1
+# The input shape (batch size) is fixed in the exported file, so one file per batch size
+model_file = bu.ARTIFACTS / f"resnet50_bs{args.batch_size}.onnx"
 
-# Files used by ONNXRuntime_Inference.py
-model_file = "resnet50.onnx"
-input_file = "onnx_input.npy"
-reference_file = "onnx_reference_output.npy"
-
-# Set seed for fixed input
+# Fixed input (same seed as the other frameworks)
 torch.manual_seed(31)
-
-# Input for model
-x = torch.randn(batch_size, 3, 224, 224,
-                device = device,
-                dtype = torch.float32)
+x = torch.randn(args.batch_size, 3, 224, 224, dtype=torch.float32)
 
 build_start = time.perf_counter()
 
-# Load resnet50 onto the selected device using float32 with pretrained(IMAGENET1K_V2) weights
-model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2
-                 ).to(device = device, dtype = torch.float32)
-
-# Switch the model to evaluation mode
+model = resnet50(weights=ResNet50_Weights.IMAGENET1K_V2).to(dtype=torch.float32)
 model.eval()
 
-# Export the model to an ONNX file (structure and weights in one file)
-torch.onnx.export(model, (x,), model_file, dynamo=True, external_data=False)
-print("Export done")
-
-# Total build time (load and export)
+# Export to an ONNX file (structure and weights in one file)
+torch.onnx.export(model, (x,), str(model_file), dynamo=True, external_data=False)
 build_ms = (time.perf_counter() - build_start) * 1000
 
-# Save the input and PyTorch's output, so the inference script can check correctness
-np.save(input_file, x.numpy())
+# Save the input and the plain PyTorch output for the correctness check
+np.save(bu.input_file(args.batch_size), x.numpy())
 with torch.no_grad():
-    np.save(reference_file, model(x).numpy())
+    np.save(bu.reference_file(args.batch_size), model(x).numpy())
 
-print(f"\nPyTorch: {torch.__version__}")
-print(f"Batch size: {batch_size}")
-print(f"Total build time: {build_ms:.2f} ms")
-print(f"Saved {model_file}, {input_file} and {reference_file}")
+print(f"\nPyTorch {torch.__version__} | batch size {args.batch_size}")
+print(f"Total build time: {build_ms:.0f} ms")
+print(f"Saved {model_file}")
+
+# Log the build time to a separate CSV
+log = Path("results/build_times.csv")
+log.parent.mkdir(exist_ok=True)
+new_file = not log.exists()
+with log.open("a", newline="") as f:
+    writer = csv.writer(f)
+    if new_file:
+        writer.writerow(["framework", "device", "batch_size", "tuning_trials",
+                         "trials_per_task", "tuning_ms", "build_ms", "timestamp"])
+    writer.writerow(["onnxruntime", "any", args.batch_size, "", "", "", round(build_ms),
+                     datetime.datetime.now().isoformat(timespec="seconds")])
