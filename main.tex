@@ -85,17 +85,31 @@ RQ3: Which framework suits which deployment scenario?}
 \label{sec:background}
 
 \subsection{Inference of Computer Vision Models}
-\TODO{Training vs.\ inference; the CV tasks/models used (e.g.\
-classification, detection).}
+A deep learning model is used in two phases. During training, its weights are
+learned from labelled datasets, which is computationally expensive but
+done once. During inference, the trained model is applied to new inputs. 
+Inference happens repeatedly in deployed applications and therefore determines 
+their speed and resource usage. In this project, we use ResNet50~\cite{he2016resnet},
+a convolutional neural network (CNN).
 
 \subsection{Inference Frameworks and Optimisation Techniques}
-\TODO{What an inference framework does; common optimisations: graph
-compilation, operator fusion, reduced precision (FP16/INT8), hardware-%
-specific kernels.}
+An inference framework executes a trained model on a given hardware platform. 
+Instead of running each operation of the model one by one, frameworks 
+optimise the model first. Compiler-based frameworks such as 
+PyTorch~2~\cite{ansel2024pytorch2} and Apache TVM~\cite{chen2018tvm} translate
+the model into an intermediate representation and generate optimised machine code
+from it. TVM additionally searches for the fastest implementation of each operation 
+by measuring candidates on the target hardware (auto-tuning).
 
 \subsection{Performance Metrics}
-\TODO{Define precisely: latency, throughput, memory usage, energy
-consumption, loading (start-up) time.}
+We evaluate the frameworks on four metrics.
+\emph{Latency} is the time needed to process one batch of inputs, and
+\emph{throughput} the number of images processed per second.
+\emph{Memory usage} is the peak amount of memory used while running the model. 
+\emph{Energy consumption} is reported as the energy needed per processed image. 
+\emph{Loading time} is the time until a model is ready: the time to load it 
+and the load-to-first-result time. Since auto-tuning and model conversion are 
+one-time costs, they are reported separately.
 
 % ==========================================================================
 %  3. RELATED WORK
